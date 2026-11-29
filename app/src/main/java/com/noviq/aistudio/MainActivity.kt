@@ -195,6 +195,40 @@ private fun NOVIQHome() {
                 }
             }
 
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Free AI video tools", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Open a free external creator. Sign-in, free credits, watermarks and regional availability depend on each service.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedButton(
+                        onClick = { openExternalWebsite(context, "https://labs.google/fx/tools/flow") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Open Google Flow") }
+                    OutlinedButton(
+                        onClick = { openExternalWebsite(context, "https://app.pixverse.ai/") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Open PixVerse") }
+                    OutlinedButton(
+                        onClick = { openExternalWebsite(context, "https://dreamina.capcut.com/ai-tool/home?type=video") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Open Dreamina") }
+                    OutlinedButton(
+                        onClick = {
+                            if (prompt.isBlank()) {
+                                message = "Enter your video idea first, then copy it."
+                            } else {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("NOVIQ video idea", prompt))
+                                message = "Video idea copied. Paste it into your chosen AI video tool."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Copy video idea") }
+                }
+            }
+
             Button(
                 onClick = {
                     if (prompt.isBlank() && selectedImage == null) {
@@ -248,5 +282,16 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
     ) {
         Text(label)
         Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+
+private fun openExternalWebsite(context: android.content.Context, url: String) {
+    try {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))
+        )
+    } catch (_: Exception) {
+        android.widget.Toast.makeText(context, "Could not open the website. Please try your browser.", android.widget.Toast.LENGTH_LONG).show()
     }
 }
