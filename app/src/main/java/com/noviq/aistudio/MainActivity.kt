@@ -2,8 +2,12 @@ package com.noviq.aistudio
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import java.util.Locale
+import java.io.File
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -115,6 +119,70 @@ private fun NOVIQHome() {
                 message = "Script and scene plan exported successfully."
             } catch (error: Exception) {
                 message = "Export failed: ${error.localizedMessage ?: "Please try again."}"
+            }
+        }
+    }
+
+    val audioExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("audio/wav")
+    ) { destinationUri ->
+        if (destinationUri != null) {
+            val engine = ttsEngine.value
+            val spokenText = generatedScript.lineSequence()
+                .filter { it.startsWith("VOICEOVER: ") }
+                .joinToString(". ") { it.removePrefix("VOICEOVER: ").trim() }
+            if (!ttsReady || engine == null) {
+                message = "Phone voice engine is not ready. Please wait and try again."
+            } else if (spokenText.isBlank()) {
+                message = "Generate a script first to create its voiceover audio."
+            } else {
+                val locale = if (language == "Hindi") Locale.forLanguageTag("hi-IN") else Locale.US
+                val languageResult = engine.setLanguage(locale)
+                if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    message = "The $language voice is not installed or supported. Install it in Android Text-to-Speech settings, then try again."
+                } else {
+                    val audioFile = File(context.cacheDir, "noviq-voiceover-${System.currentTimeMillis()}.wav")
+                    val utteranceId = "noviq-audio-${System.currentTimeMillis()}"
+                    message = "Creating voiceover audio. Keep NOVIQ open until it finishes."
+                    engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                        override fun onStart(id: String?) = Unit
+
+                        override fun onDone(id: String?) {
+                            if (id == utteranceId) {
+                                Handler(Looper.getMainLooper()).post {
+                                    try {
+                                        context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
+                                            audioFile.inputStream().use { input -> input.copyTo(output) }
+                                        } ?: throw IllegalStateException("Could not write to the selected location.")
+                                        message = "Voiceover audio saved successfully as WAV."
+                                    } catch (error: Exception) {
+                                        message = "Audio save failed: ${error.localizedMessage ?: "Please try another folder."}"
+                                    } finally {
+                                        audioFile.delete()
+                                    }
+                                }
+                            }
+                        }
+
+                        override fun onError(id: String?) {
+                            if (id == utteranceId) {
+                                Handler(Looper.getMainLooper()).post {
+                                    audioFile.delete()
+                                    message = "The phone voice engine could not create the audio. Try another installed voice."
+                                }
+                            }
+                        }
+
+                        override fun onError(id: String?, errorCode: Int) {
+                            onError(id)
+                        }
+                    })
+                    val result = engine.synthesizeToFile(spokenText, Bundle(), audioFile, utteranceId)
+                    if (result == TextToSpeech.ERROR) {
+                        audioFile.delete()
+                        message = "Audio creation could not start. Check the installed phone voice and try again."
+                    }
+                }
             }
         }
     }
@@ -264,6 +332,20 @@ private fun NOVIQHome() {
                             },
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Stop voiceover") }
+
+                        OutlinedButton(
+                            onClick = {
+                                if (generatedScript.isBlank()) {
+                                    message = "Generate a script first to save its voiceover."
+                                } else {
+                                    audioExportLauncher.launch(
+                                        if (language == "Hindi") "noviq-voiceover-hindi.wav" else "noviq-voiceover-english.wav"
+                                    )
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = ttsReady
+                        ) { Text("Save voiceover audio (WAV)") }
                         OutlinedButton(
                             onClick = {
                                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
