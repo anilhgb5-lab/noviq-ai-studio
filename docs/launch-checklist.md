@@ -3,11 +3,12 @@
 ## Phase 1 — Working prototype
 - [ ] Confirm product name, icon, and basic screen flow.
 - [ ] Create Android project with Kotlin and Jetpack Compose.
-- [ ] Add project form: prompt, language, voice, duration, aspect ratio, image upload.
+- [ ] Add project form: prompt, language, voiceover on/off, duration, aspect ratio, captions on/off, image upload.
+- [ ] Make captions optional; confirm that switching them off produces a video with no burned-in subtitles.
 - [ ] Build authenticated API and project/job database.
 - [ ] Add private media upload and download.
 - [ ] Add durable queue and background worker.
-- [ ] Render one 9:16, 720p sample with narration and captions.
+- [ ] Render one 9:16, 720p sample with optional narration and optional captions.
 - [ ] Show job progress, retry state, preview, and MP4 export.
 - [ ] Test on a real Android phone and slow network.
 
@@ -17,7 +18,7 @@
 - [ ] Add worker retries, idempotency, timeouts, and failed-job recovery.
 - [ ] Measure generation time and provider cost for every job.
 - [ ] Add usage quotas and a clear remaining-credit display.
-- [ ] Test Hindi and English pronunciation, subtitle timing, and text rendering.
+- [ ] Test Hindi and English pronunciation, subtitle timing when enabled, and output with captions disabled.
 - [ ] Review all AI/media provider commercial-use and redistribution terms.
 - [ ] Publish privacy policy, terms, and support contact.
 
