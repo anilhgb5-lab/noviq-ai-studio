@@ -2,6 +2,8 @@ package com.noviq.aistudio
 
 import android.content.Intent
 import android.os.Bundle
+import android.speech.tts.TextToSpeech
+import java.util.Locale
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -55,6 +57,28 @@ private fun NOVIQHome() {
     var durationMenuExpanded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Your saved project will appear here.") }
     var generatedScript by remember { mutableStateOf("") }
+    var ttsReady by remember { mutableStateOf(false) }
+    var ttsStatus by remember { mutableStateOf("Preparing phone voice engine…") }
+    val ttsEngine = remember { mutableStateOf<TextToSpeech?>(null) }
+
+    DisposableEffect(context) {
+        val engine = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS) {
+                ttsReady = true
+                ttsStatus = "Phone voice engine is ready."
+            } else {
+                ttsReady = false
+                ttsStatus = "Text-to-Speech could not start. Check your phone's speech services."
+            }
+        }
+        ttsEngine.value = engine
+        onDispose {
+            engine.stop()
+            engine.shutdown()
+            ttsEngine.value = null
+            ttsReady = false
+        }
+    }
 
     val backupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -201,6 +225,45 @@ private fun NOVIQHome() {
                     ) { Text("Generate script & scene plan") }
                     if (generatedScript.isNotBlank()) {
                         Text(generatedScript, style = MaterialTheme.typography.bodyMedium)
+                        Text("Phone voiceover · $language", style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            "Uses the speech voice installed on your Android phone. Voice quality and language availability depend on your device settings.",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(ttsStatus, style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = {
+                                val engine = ttsEngine.value
+                                if (!ttsReady || engine == null) {
+                                    message = "Phone voice engine is not ready yet. Please wait a moment."
+                                } else {
+                                    val locale = if (language == "Hindi") Locale.forLanguageTag("hi-IN") else Locale.US
+                                    val languageResult = engine.setLanguage(locale)
+                                    if (languageResult == TextToSpeech.LANG_MISSING_DATA || languageResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                                        message = "The $language voice is not installed or supported. Install it in Android Text-to-Speech settings, then try again."
+                                    } else {
+                                        val spokenText = generatedScript.lineSequence()
+                                            .filter { it.startsWith("VOICEOVER: ") }
+                                            .joinToString(". ") { it.removePrefix("VOICEOVER: ").trim() }
+                                        if (spokenText.isBlank()) {
+                                            message = "Generate a script first to preview its voiceover."
+                                        } else {
+                                            engine.speak(spokenText, TextToSpeech.QUEUE_FLUSH, null, "noviq-voice-preview")
+                                            message = "Playing $language voiceover preview."
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = ttsReady
+                        ) { Text("Play voiceover preview") }
+                        OutlinedButton(
+                            onClick = {
+                                ttsEngine.value?.stop()
+                                message = "Voiceover preview stopped."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Stop voiceover") }
                         OutlinedButton(
                             onClick = {
                                 val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
