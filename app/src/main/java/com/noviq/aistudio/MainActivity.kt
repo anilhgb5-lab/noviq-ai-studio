@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import androidx.media3.common.util.UnstableApi
 import java.util.Locale
 import java.io.File
 import androidx.activity.ComponentActivity
@@ -64,6 +65,11 @@ private fun NOVIQHome() {
     var ttsReady by remember { mutableStateOf(false) }
     var ttsStatus by remember { mutableStateOf("Preparing phone voice engine…") }
     val ttsEngine = remember { mutableStateOf<TextToSpeech?>(null) }
+    var sceneImages by remember { mutableStateOf<List<android.net.Uri>>(emptyList()) }
+    var voiceoverAudioUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var isRendering by remember { mutableStateOf(false) }
+    var pendingVideoFile by remember { mutableStateOf<File?>(null) }
+    val activeTransformer = remember { mutableStateOf<androidx.media3.transformer.Transformer?>(null) }
 
     DisposableEffect(context) {
         val engine = TextToSpeech(context) { status ->
@@ -184,6 +190,61 @@ private fun NOVIQHome() {
                     }
                 }
             }
+        }
+    }
+
+    val sceneImagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            uris.forEach { uri ->
+                try {
+                    context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (_: SecurityException) {
+                    // Temporary read access is still valid for this session.
+                }
+            }
+            sceneImages = uris
+            message = "${uris.size} scene image(s) selected for your video."
+        }
+    }
+
+    val voiceoverAudioPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: SecurityException) {
+                // Temporary read access is still valid for this session.
+            }
+            voiceoverAudioUri = uri
+            message = "Voiceover audio selected."
+        }
+    }
+
+    val videoSaveLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("video/mp4")
+    ) { destinationUri ->
+        val renderedFile = pendingVideoFile
+        if (destinationUri != null && renderedFile != null && renderedFile.exists()) {
+            try {
+                context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
+                    renderedFile.inputStream().use { input -> input.copyTo(output) }
+                } ?: throw IllegalStateException("Could not save the MP4 to the selected folder.")
+                message = "Your 9:16 MP4 video was saved successfully."
+            } catch (error: Exception) {
+                message = "MP4 save failed: ${error.localizedMessage ?: "Please choose another folder."}"
+            } finally {
+                renderedFile.delete()
+                pendingVideoFile = null
+                activeTransformer.value = null
+            }
+        } else {
+            renderedFile?.delete()
+            pendingVideoFile = null
+            activeTransformer.value = null
+            message = "Video export was not saved. You can render it again when ready."
         }
     }
 
@@ -359,6 +420,78 @@ private fun NOVIQHome() {
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Export script as text file") }
                     }
+                }
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("NOVIQ Video Maker · v0.7.0", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Create a real vertical MP4 slideshow on your phone using your scene images and optional WAV voiceover. No paid video API is used.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedButton(
+                        onClick = { sceneImagePicker.launch(arrayOf("image/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (sceneImages.isEmpty()) "Choose scene images" else "Change scene images") }
+                    Text(
+                        if (sceneImages.isEmpty()) "No scene images selected." else "${sceneImages.size} scene image(s) ready. They will be shown in selection order.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedButton(
+                        onClick = { voiceoverAudioPicker.launch(arrayOf("audio/wav", "audio/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(if (voiceoverAudioUri == null) "Add WAV voiceover (optional)" else "Change voiceover audio") }
+                    Text(
+                        if (voiceoverAudioUri == null) "You can render without audio, or add the WAV exported above." else "Voiceover audio attached.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = {
+                            if (sceneImages.isEmpty()) {
+                                message = "Choose at least one scene image before rendering."
+                            } else {
+                                val totalMs = durationSeconds * 1000L
+                                val sceneCaptions = if (captions) {
+                                    generatedScript.lineSequence()
+                                        .filter { it.startsWith("ON-SCREEN TEXT: ") }
+                                        .map { it.removePrefix("ON-SCREEN TEXT: ").trim() }
+                                        .toList()
+                                } else emptyList()
+                                val outputFile = File(context.cacheDir, "noviq-video-${System.currentTimeMillis()}.mp4")
+                                isRendering = true
+                                message = "Rendering your MP4 on this phone. Keep NOVIQ open until export finishes."
+                                try {
+                                    activeTransformer.value = renderNoviqSlideshow(
+                                        context = context,
+                                        imageUris = sceneImages,
+                                        audioUri = voiceoverAudioUri,
+                                        captions = sceneCaptions,
+                                        totalDurationMs = totalMs,
+                                        outputFile = outputFile,
+                                        onCompleted = { completedFile ->
+                                            isRendering = false
+                                            pendingVideoFile = completedFile
+                                            message = "MP4 rendered. Choose where to save it."
+                                            videoSaveLauncher.launch("NOVIQ-video-${System.currentTimeMillis()}.mp4")
+                                        },
+                                        onError = { errorMessage ->
+                                            isRendering = false
+                                            activeTransformer.value = null
+                                            outputFile.delete()
+                                            message = "Video rendering failed: $errorMessage"
+                                        }
+                                    )
+                                } catch (error: Exception) {
+                                    isRendering = false
+                                    outputFile.delete()
+                                    message = "Could not start video rendering: ${error.localizedMessage ?: "Please try again."}"
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !isRendering && sceneImages.isNotEmpty()
+                    ) { Text(if (isRendering) "Rendering video…" else "Render vertical MP4 video") }
                 }
             }
 
