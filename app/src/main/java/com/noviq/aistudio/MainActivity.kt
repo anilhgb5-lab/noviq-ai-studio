@@ -54,6 +54,7 @@ private fun NOVIQHome() {
     var durationSeconds by remember { mutableIntStateOf(prefs.getInt("duration_seconds", 60)) }
     var durationMenuExpanded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Your saved project will appear here.") }
+    var generatedScript by remember { mutableStateOf("") }
 
     val backupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -75,6 +76,21 @@ private fun NOVIQHome() {
                 message = "Backup exported successfully. Keep the JSON file safe. Re-select your image after restoring."
             } catch (error: Exception) {
                 message = "Backup failed: ${error.localizedMessage ?: "Please try again."}"
+            }
+        }
+    }
+
+    val scriptExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                    it.write(generatedScript)
+                } ?: throw IllegalStateException("Could not write the script file.")
+                message = "Script and scene plan exported successfully."
+            } catch (error: Exception) {
+                message = "Export failed: ${error.localizedMessage ?: "Please try again."}"
             }
         }
     }
@@ -163,6 +179,42 @@ private fun NOVIQHome() {
             }
             if (selectedImage != null) {
                 Text("Image attached", style = MaterialTheme.typography.bodyMedium)
+            }
+
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("NOVIQ Script & Scene Studio", style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Build a ready-to-edit script and scene plan on your phone. This starter tool works offline and does not use paid AI credits.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = {
+                            if (prompt.isBlank()) {
+                                message = "Enter your video idea above to build its script."
+                            } else {
+                                generatedScript = buildProductionPlan(prompt, language, durationSeconds)
+                                message = "Your script and scene plan are ready."
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Generate script & scene plan") }
+                    if (generatedScript.isNotBlank()) {
+                        Text(generatedScript, style = MaterialTheme.typography.bodyMedium)
+                        OutlinedButton(
+                            onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("NOVIQ script", generatedScript))
+                                message = "Script copied to clipboard."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Copy script") }
+                        OutlinedButton(
+                            onClick = { scriptExportLauncher.launch("noviq-script-and-scenes.txt") },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Export script as text file") }
+                    }
+                }
             }
 
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -299,6 +351,63 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
     }
 }
 
+
+
+private fun buildProductionPlan(topic: String, language: String, duration: Int): String {
+    val cleanTopic = topic.trim()
+    val sceneCount = if (duration <= 15) 3 else 4
+    val boundaries = (0..sceneCount).map { duration * it / sceneCount }
+    val scenes = if (language == "Hindi") {
+        listOf(
+            "मज़बूत शुरुआत: एक सवाल, चौंकाने वाला तथ्य या रोज़मर्रा की समस्या से दर्शक का ध्यान खींचें।",
+            "मुख्य बात: विषय को आसान भाषा में समझाएँ और एक उपयोगी तथ्य या उदाहरण दें।",
+            "व्यावहारिक कदम: दर्शक आज से क्या कर सकता है, यह साफ़-साफ़ बताएँ।",
+            "समापन: मुख्य संदेश दोहराएँ और दर्शक से वीडियो साझा करने या आगे जानने को कहें।"
+        )
+    } else {
+        listOf(
+            "Strong hook: Open with a question, surprising fact or relatable problem.",
+            "Core explanation: Explain the topic in simple language with one useful fact or example.",
+            "Practical takeaway: Give viewers one clear action they can take today.",
+            "Closing: Reinforce the key message and invite viewers to share or learn more."
+        )
+    }
+    val labels = if (language == "Hindi") listOf("हुक", "समझाएँ", "काम की सलाह", "समापन") else listOf("Hook", "Explain", "Actionable tip", "Closing")
+    val voice = if (language == "Hindi") {
+        listOf(
+            "क्या आपने कभी इस बारे में सोचा है? आज हम बात करेंगे: $cleanTopic",
+            "$cleanTopic को समझने के लिए सबसे ज़रूरी बात यह है कि इसे सरल और सही जानकारी के साथ समझा जाए।",
+            "आपके लिए एक काम की सलाह: भरोसेमंद जानकारी अपनाएँ और ज़रूरत पड़ने पर विशेषज्ञ की सलाह लें।",
+            "इस जानकारी को याद रखें और जिसे इसकी ज़रूरत हो उसके साथ साझा करें।"
+        )
+    } else {
+        listOf(
+            "Have you ever thought about this? Today, we're looking at: $cleanTopic",
+            "The key is to understand $cleanTopic with clear, accurate and practical information.",
+            "One useful takeaway: use reliable information and seek expert guidance whenever needed.",
+            "Remember this message and share it with someone who may find it useful."
+        )
+    }
+    return buildString {
+        appendLine("NOVIQ AI STUDIO — SCRIPT & SCENE PLAN")
+        appendLine("Topic: $cleanTopic")
+        appendLine("Language: $language")
+        appendLine("Target duration: $duration seconds")
+        appendLine()
+        appendLine(if (language == "Hindi") "वॉइसओवर स्क्रिप्ट और दृश्य योजना" else "VOICEOVER SCRIPT & VISUAL PLAN")
+        for (i in 0 until sceneCount) {
+            val index = if (sceneCount == 3 && i == 2) 3 else i
+            appendLine()
+            appendLine("${labels[index]} | ${boundaries[i]}–${boundaries[i + 1]} sec")
+            appendLine("VOICEOVER: ${voice[index]}")
+            appendLine("VISUAL: ${scenes[index]}")
+            appendLine("ON-SCREEN TEXT: ${if (language == "Hindi") labels[index] else labels[index].uppercase()}")
+        }
+        appendLine()
+        appendLine(if (language == "Hindi") "एडिटिंग नोट: वर्टिकल 9:16 वीडियो रखें, साफ़ आवाज़, पढ़ने योग्य कैप्शन और हर दृश्य के बीच सहज ट्रांज़िशन जोड़ें।" else "EDITING NOTE: Use a vertical 9:16 frame, clear audio, readable captions and smooth transitions.")
+        appendLine(if (language == "Hindi") "ध्यान दें: यह ऑफलाइन शुरुआती ड्राफ्ट है। प्रकाशित करने से पहले तथ्यों और भाषा की जाँच करें।" else "NOTE: This is an offline starter draft. Review facts and wording before publishing.")
+    }
+}
 
 private fun openExternalWebsite(context: android.content.Context, url: String) {
     try {
