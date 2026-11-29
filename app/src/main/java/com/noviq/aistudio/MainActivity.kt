@@ -1,5 +1,6 @@
 package com.noviq.aistudio
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 class MainActivity : ComponentActivity() {
@@ -37,18 +39,32 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun NOVIQHome() {
-    var prompt by remember { mutableStateOf("") }
-    var selectedImage by remember { mutableStateOf<String?>(null) }
-    var voiceover by remember { mutableStateOf(true) }
-    var captions by remember { mutableStateOf(false) }
-    var language by remember { mutableStateOf("Hindi") }
-    var message by remember { mutableStateOf("Your video project will appear here.") }
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("noviq_projects", android.content.Context.MODE_PRIVATE) }
+
+    var prompt by remember { mutableStateOf(prefs.getString("prompt", "") ?: "") }
+    var selectedImage by remember { mutableStateOf(prefs.getString("image_uri", null)) }
+    var voiceover by remember { mutableStateOf(prefs.getBoolean("voiceover", true)) }
+    var captions by remember { mutableStateOf(prefs.getBoolean("captions", false)) }
+    var language by remember { mutableStateOf(prefs.getString("language", "Hindi") ?: "Hindi") }
+    var message by remember { mutableStateOf("Your saved project will appear here.") }
 
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
-        selectedImage = uri?.toString()
-        if (uri != null) message = "Image selected. Video generation will be connected in the next phase."
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) {
+                // The image can still be used during this app session if permission cannot be persisted.
+            }
+            selectedImage = uri.toString()
+            prefs.edit().putString("image_uri", uri.toString()).apply()
+            message = "Image selected. Save your project to keep its details on this phone."
+        }
     }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -72,7 +88,7 @@ private fun NOVIQHome() {
             )
 
             OutlinedButton(
-                onClick = { imagePicker.launch("image/*") },
+                onClick = { imagePicker.launch(arrayOf("image/*")) },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(if (selectedImage == null) "Choose an image (optional)" else "Change selected image")
@@ -97,19 +113,28 @@ private fun NOVIQHome() {
 
             Button(
                 onClick = {
-                    message = when {
-                        prompt.isBlank() && selectedImage == null -> "Please enter a video idea or choose an image."
-                        else -> "Project details saved in this prototype. Video generation is not connected yet."
+                    if (prompt.isBlank() && selectedImage == null) {
+                        message = "Please enter a video idea or choose an image."
+                    } else {
+                        prefs.edit()
+                            .putString("prompt", prompt)
+                            .putString("image_uri", selectedImage)
+                            .putBoolean("voiceover", voiceover)
+                            .putBoolean("captions", captions)
+                            .putString("language", language)
+                            .putLong("saved_at", System.currentTimeMillis())
+                            .apply()
+                        message = "Project saved on this phone. Video generation is not connected yet."
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Create my video")
+                Text("Save project")
             }
 
             Spacer(modifier = Modifier.height(4.dp))
             Text(message, style = MaterialTheme.typography.bodyMedium)
-            Text("Prototype preview • Generation service coming next", style = MaterialTheme.typography.labelSmall)
+            Text("Your project details stay on this phone. AI video generation is a future step.", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
