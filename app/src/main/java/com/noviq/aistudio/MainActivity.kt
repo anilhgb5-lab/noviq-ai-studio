@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,6 +54,68 @@ private fun NOVIQHome() {
     var durationSeconds by remember { mutableIntStateOf(prefs.getInt("duration_seconds", 60)) }
     var durationMenuExpanded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Your saved project will appear here.") }
+
+    val backupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val backup = JSONObject()
+                    .put("app", "NOVIQ AI Studio")
+                    .put("version", 1)
+                    .put("prompt", prompt)
+                    .put("voiceover", voiceover)
+                    .put("captions", captions)
+                    .put("language", language)
+                    .put("duration_seconds", durationSeconds)
+                    .put("saved_at", prefs.getLong("saved_at", 0L))
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use {
+                    it.write(backup.toString(2))
+                } ?: throw IllegalStateException("Could not open the selected backup location.")
+                message = "Backup exported successfully. Keep the JSON file safe. Re-select your image after restoring."
+            } catch (error: Exception) {
+                message = "Backup failed: ${error.localizedMessage ?: "Please try again."}"
+            }
+        }
+    }
+
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                val jsonText = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalStateException("Could not read the selected file.")
+                val backup = JSONObject(jsonText)
+                if (backup.optString("app") != "NOVIQ AI Studio" || backup.optInt("version", -1) != 1) {
+                    throw IllegalArgumentException("This is not a supported NOVIQ backup file.")
+                }
+                val restoredPrompt = backup.optString("prompt", "")
+                val restoredVoiceover = backup.optBoolean("voiceover", true)
+                val restoredCaptions = backup.optBoolean("captions", false)
+                val restoredLanguage = if (backup.optString("language", "Hindi") == "English") "English" else "Hindi"
+                val restoredDuration = backup.optInt("duration_seconds", 60).let { if (it in durationOptions) it else 60 }
+                prefs.edit()
+                    .putString("prompt", restoredPrompt)
+                    .remove("image_uri")
+                    .putBoolean("voiceover", restoredVoiceover)
+                    .putBoolean("captions", restoredCaptions)
+                    .putString("language", restoredLanguage)
+                    .putInt("duration_seconds", restoredDuration)
+                    .putLong("saved_at", backup.optLong("saved_at", System.currentTimeMillis()))
+                    .apply()
+                prompt = restoredPrompt
+                selectedImage = null
+                voiceover = restoredVoiceover
+                captions = restoredCaptions
+                language = restoredLanguage
+                durationSeconds = restoredDuration
+                message = "Project restored successfully. Choose your image again if the project used one."
+            } catch (error: Exception) {
+                message = "Restore failed: ${error.localizedMessage ?: "Choose a valid NOVIQ backup JSON file."}"
+            }
+        }
+    }
 
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -154,9 +217,24 @@ private fun NOVIQHome() {
                 Text("Save project")
             }
 
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Project backup", style = MaterialTheme.typography.titleMedium)
+                    Text("Export your idea and settings to a JSON file before changing or reinstalling the app. Images are not included.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(
+                        onClick = { backupLauncher.launch("noviq-project-backup.json") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Back up project") }
+                    OutlinedButton(
+                        onClick = { restoreLauncher.launch(arrayOf("application/json", "text/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Restore project") }
+                }
+            }
+
             Spacer(modifier = Modifier.height(4.dp))
             Text(message, style = MaterialTheme.typography.bodyMedium)
-            Text("Your project details stay on this phone. AI video generation is a future step.", style = MaterialTheme.typography.labelSmall)
+            Text("Your project details stay on this phone unless you export a backup. AI video generation is a future step.", style = MaterialTheme.typography.labelSmall)
         }
     }
 }
