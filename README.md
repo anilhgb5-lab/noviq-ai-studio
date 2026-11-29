@@ -1,17 +1,18 @@
 # NOVIQ AI Studio
 
-NOVIQ AI Studio is an early-stage project for creating short videos from text prompts and images, with Hindi or English voiceovers, captions, and MP4 export.
+NOVIQ AI Studio is an early-stage project for creating short videos from text prompts and images, with optional Hindi or English voiceovers, optional captions, and MP4 export.
 
 ## Planned MVP
 - Android-first experience.
 - Text prompt and image-based video projects.
-- Hindi and English narration.
-- Captions and vertical 9:16 video output.
+- Optional Hindi and English narration.
+- Optional captions: users can switch captions on or off for each video.
+- Vertical 9:16 video output.
 - Background rendering with progress tracking.
 - Secure MP4 preview and export.
 
 ## Project status
-This repository currently contains the initial product architecture and launch plan. It is **not yet a deployed or working video-generation service**. The next milestone is a small end-to-end prototype: one short vertical video with narration, captions, and MP4 export.
+This repository currently contains the initial product architecture and launch plan. It is **not yet a deployed or working video-generation service**. The next milestone is a small end-to-end prototype: one short vertical video with selectable narration and captions, plus MP4 export.
 
 ## Documentation
 - [MVP architecture](docs/architecture.md)
