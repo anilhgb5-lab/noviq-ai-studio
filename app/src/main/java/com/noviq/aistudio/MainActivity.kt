@@ -226,6 +226,20 @@ private fun NOVIQHome() {
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) { Text("Copy video idea") }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("Find more AI tools", style = MaterialTheme.typography.titleSmall)
+                    Text(
+                        "Explore specialist tools and compare free plans before spending money. These directories are optional discovery links, not required subscriptions.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedButton(
+                        onClick = { openExternalWebsite(context, "https://theresanaiforthat.com/") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Explore There's An AI For That") }
+                    OutlinedButton(
+                        onClick = { openExternalWebsite(context, "https://www.aitoolindex.org/best/video/") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Compare free & budget video AI tools") }
                 }
             }
 
