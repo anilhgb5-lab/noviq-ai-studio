@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +49,9 @@ private fun NOVIQHome() {
     var voiceover by remember { mutableStateOf(prefs.getBoolean("voiceover", true)) }
     var captions by remember { mutableStateOf(prefs.getBoolean("captions", false)) }
     var language by remember { mutableStateOf(prefs.getString("language", "Hindi") ?: "Hindi") }
+    val durationOptions = listOf(8, 15, 30, 60, 90, 180)
+    var durationSeconds by remember { mutableIntStateOf(prefs.getInt("duration_seconds", 60)) }
+    var durationMenuExpanded by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("Your saved project will appear here.") }
 
     val imagePicker = rememberLauncherForActivityResult(
@@ -83,7 +88,7 @@ private fun NOVIQHome() {
                 onValueChange = { prompt = it },
                 modifier = Modifier.fillMaxWidth(),
                 label = { Text("Describe your video") },
-                placeholder = { Text("Example: A 30-second Hindi health awareness video...") },
+                placeholder = { Text("Example: A 60-second Hindi health awareness video...") },
                 minLines = 3
             )
 
@@ -100,6 +105,22 @@ private fun NOVIQHome() {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Video settings", style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Video duration:")
+                        androidx.compose.foundation.layout.Box {
+                            OutlinedButton(onClick = { durationMenuExpanded = true }) {
+                                Text("$durationSeconds seconds  ·  Change")
+                            }
+                            DropdownMenu(expanded = durationMenuExpanded, onDismissRequest = { durationMenuExpanded = false }) {
+                                durationOptions.forEach { seconds ->
+                                    DropdownMenuItem(
+                                        text = { Text(if (seconds == 60) "60 seconds (Recommended)" else "$seconds seconds") },
+                                        onClick = { durationSeconds = seconds; durationMenuExpanded = false }
+                                    )
+                                }
+                            }
+                        }
+                    }
                     SettingSwitch("Voiceover", voiceover) { voiceover = it }
                     SettingSwitch("Add captions", captions) { captions = it }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -122,6 +143,7 @@ private fun NOVIQHome() {
                             .putBoolean("voiceover", voiceover)
                             .putBoolean("captions", captions)
                             .putString("language", language)
+                            .putInt("duration_seconds", durationSeconds)
                             .putLong("saved_at", System.currentTimeMillis())
                             .apply()
                         message = "Project saved on this phone. Video generation is not connected yet."
