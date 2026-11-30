@@ -203,8 +203,9 @@ private fun NOVIQHome() {
                     // Temporary read access is still valid for this session.
                 }
             }
-            sceneImages = uris
-            message = "${uris.size} scene image(s) selected for your video."
+            val combinedImages = (sceneImages + uris).distinct()
+            sceneImages = combinedImages
+            message = "${uris.size} image(s) added. ${combinedImages.size} scene image(s) selected in total."
         }
     }
 
@@ -431,11 +432,20 @@ private fun NOVIQHome() {
                     OutlinedButton(
                         onClick = { sceneImagePicker.launch(arrayOf("image/*")) },
                         modifier = Modifier.fillMaxWidth()
-                    ) { Text(if (sceneImages.isEmpty()) "Choose scene images" else "Change scene images") }
+                    ) { Text(if (sceneImages.isEmpty()) "Choose scene images" else "Add more scene images") }
                     Text(
-                        if (sceneImages.isEmpty()) "No scene images selected." else "${sceneImages.size} scene image(s) ready. They will be shown in selection order.",
+                        if (sceneImages.isEmpty()) "No scene images selected." else "${sceneImages.size} scene image(s) ready. Add more in another selection; duplicates are ignored.",
                         style = MaterialTheme.typography.bodySmall
                     )
+                    if (sceneImages.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = {
+                                sceneImages = emptyList()
+                                message = "Scene image selection cleared."
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Clear scene images") }
+                    }
                     OutlinedButton(
                         onClick = { voiceoverAudioPicker.launch(arrayOf("audio/wav", "audio/*")) },
                         modifier = Modifier.fillMaxWidth()
