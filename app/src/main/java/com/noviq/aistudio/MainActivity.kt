@@ -197,8 +197,7 @@ private fun NOVIQHome() {
         contract = ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isNotEmpty()) {
-            uris.forEach { uri ->
-                try {
+            uris.forEach { uri ->                try {
                     context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 } catch (_: SecurityException) {
                     // Temporary read access is still valid for this session.
@@ -397,8 +396,7 @@ private fun NOVIQHome() {
                         OutlinedButton(
                             onClick = {
                                 if (generatedScript.isBlank()) {
-                                    message = "Generate a script first to save its voiceover."
-                                } else {
+                                    message = "Generate a script first to save its voiceover."                                } else {
                                     audioExportLauncher.launch(
                                         if (language == "Hindi") "noviq-voiceover-hindi.wav" else "noviq-voiceover-english.wav"
                                     )
@@ -617,8 +615,7 @@ private fun NOVIQHome() {
     }
 }
 
-@Composable
-private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+@Composableprivate fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -632,58 +629,136 @@ private fun SettingSwitch(label: String, checked: Boolean, onCheckedChange: (Boo
 
 
 private fun buildProductionPlan(topic: String, language: String, duration: Int): String {
-    val cleanTopic = topic.trim()
+    val cleanPrompt = topic.trim().replace(Regex("\\s+"), " ")
+    val lower = cleanPrompt.lowercase(Locale.ROOT)
+    val isHindi = language == "Hindi"
+    val isSoldierStory = listOf("soldier", "army", "jawan", "sainik", "fauji", "military", "भारतीय सैनिक", "जवान", "सैनिक", "फौजी")
+        .any { lower.contains(it) }
+    val isVisualPrompt = isSoldierStory || listOf(
+        "cinematic", "visual", "scene", "realistic", "sunrise", "sunset", "walking",
+        "mountain", "camera", "shot", "portrait", "animation", "inspirational atmosphere",
+        "दृश्य", "सिनेमैटिक", "पहाड़", "सूर्योदय"
+    ).any { lower.contains(it) }
+
+    val title = if (isSoldierStory) {
+        if (isHindi) "पहाड़ों में बढ़ता एक भारतीय जवान" else "An Indian soldier moving through the mountains"
+    } else cleanPrompt
+
+    val hindiVoice: List<String>
+    val hindiVisuals: List<String>
+    val hindiCaptions: List<String>
+    val englishVoice: List<String>
+    val englishVisuals: List<String>
+    val englishCaptions: List<String>
+
+    if (isSoldierStory) {
+        hindiVoice = listOf(
+            "सूरज की पहली किरणों के साथ, एक भारतीय जवान पहाड़ों की कठिन राह पर आगे बढ़ रहा है। उसके हर कदम में साहस और कर्तव्य का संकल्प है।",
+            "ऊँचे पहाड़ हों, ठंडी हवाएँ हों या लंबा रास्ता—वर्दी पहनने वाला यह जवान जानता है कि उसकी जिम्मेदारी आराम से कहीं बड़ी है।",
+            "देश की रक्षा केवल सीमा पर खड़े रहने का नाम नहीं। यह अनुशासन, त्याग और हर परिस्थिति में डटे रहने की भावना है।",
+            "ऐसे ही अनगिनत जवानों के हौसले से देश सुरक्षित महसूस करता है। उनके साहस और समर्पण को दिल से सलाम।"
+        )
+        hindiVisuals = listOf(
+            "सूर्योदय के समय विशाल हिमालयी पहाड़। एक भारतीय सैनिक दूर से फ्रेम में दिखाई देता है और पथरीली पहाड़ी पगडंडी पर आगे बढ़ता है। वाइड सिनेमैटिक शॉट, सुनहरी रोशनी, यथार्थवादी दृश्य।",
+            "सैनिक के मजबूत बूटों के कदमों का लो-एंगल क्लोज़-अप। ठंडी हवा में वर्दी हल्की हिलती है, पीछे धुंध से ढकी पहाड़ियाँ। धीमा ट्रैकिंग शॉट।",
+            "सैनिक कुछ पल रुककर दूर फैली पर्वत-श्रृंखला को देखता है। चेहरे पर शांत दृढ़ता, प्राकृतिक सुबह की रोशनी, भावनात्मक मिड शॉट।",
+            "सैनिक फिर से पहाड़ी रास्ते पर आगे बढ़ता है। कैमरा धीरे-धीरे पीछे हटता है और विशाल पर्वतों के बीच उसका दृढ़ सिल्हूट दिखाई देता है। प्रेरणादायक सिनेमैटिक समापन।"
+        )
+        hindiCaptions = listOf("हर कदम में साहस", "कर्तव्य सबसे पहले", "अनुशासन और त्याग", "जवानों को सलाम")
+        englishVoice = listOf(
+            "With the first light of sunrise, an Indian soldier walks along a rugged mountain trail. Every step carries courage and a promise of duty.",
+            "High mountains, cold winds and long roads do not weaken this resolve. A soldier knows that responsibility is greater than comfort.",
+            "Serving the nation is more than standing at a border. It is discipline, sacrifice and the determination to keep moving through every challenge.",
+            "The courage of countless soldiers gives a nation strength. Today, we salute their dedication and service."
+        )
+        englishVisuals = listOf(
+            "Wide cinematic shot of a lone Indian soldier walking along a rugged Himalayan trail at sunrise, golden light, realistic mountains and atmospheric mist.",
+            "Low-angle close-up of military boots stepping on the rocky trail, uniform moving gently in the cold mountain wind, slow tracking shot.",
+            "Medium shot of the soldier pausing to look across the mountain range, calm determined expression, natural dawn lighting.",
+            "The soldier continues along the ridge as the camera slowly pulls back, revealing the vast mountains and a determined silhouette, inspirational cinematic ending."
+        )
+        englishCaptions = listOf("Courage in every step", "Duty before comfort", "Discipline and sacrifice", "Salute to our soldiers")
+    } else if (isVisualPrompt) {
+        hindiVoice = listOf(
+            "हर यादगार सफ़र की शुरुआत एक छोटे से कदम से होती है। कभी-कभी एक दृश्य भी हमें नई उम्मीद दे जाता है।",
+            "रास्ते की खूबसूरती सिर्फ मंज़िल में नहीं, बल्कि हर उस पल में होती है जिसे हम हिम्मत और विश्वास के साथ जीते हैं।",
+            "चुनौतियाँ आएँ तो रुकिए मत। अपने उद्देश्य को याद रखिए और एक कदम आगे बढ़ाते रहिए।",
+            "क्योंकि असली प्रेरणा मंज़िल तक पहुँचने में ही नहीं, बल्कि हौसले के साथ चलते रहने में है।"
+        )
+        hindiVisuals = listOf(
+            "दिए गए विचार के मुख्य विषय को स्थापित करने वाला भव्य वाइड शॉट। प्राकृतिक रोशनी, यथार्थवादी बनावट और धीमा कैमरा मूवमेंट।",
+            "मुख्य विषय का भावनात्मक क्लोज़-अप। वातावरण और छोटी-छोटी गतिविधियों को विस्तार से दिखाएँ।",
+            "कहानी में प्रगति दिखाने वाला मिड शॉट। कैमरा विषय के साथ सहज गति से आगे बढ़े।",
+            "एक यादगार वाइड फाइनल शॉट, संतुलित फ्रेमिंग और प्रेरणादायक मूड के साथ।"
+        )
+        hindiCaptions = listOf("एक नई शुरुआत", "हर पल की अपनी कहानी", "हौसला बनाए रखें", "आगे बढ़ते रहें")
+        englishVoice = listOf(
+            "Every memorable journey begins with a single step. Sometimes, one powerful moment is enough to give us hope.",
+            "The beauty of a journey is not only in its destination, but in every moment we experience with courage and belief.",
+            "When challenges appear, remember your purpose and keep moving forward, one step at a time.",
+            "Because inspiration is not only about reaching the destination. It is about having the courage to continue."
+        )
+        englishVisuals = listOf(
+            "Establish the main subject from the supplied idea in a cinematic wide shot, natural lighting, realistic textures and a slow camera movement.",
+            "Emotional close-up of the main subject, showing atmosphere, texture and small natural movements in detail.",
+            "A medium tracking shot showing progress in the story, with smooth camera movement and consistent subject appearance.",
+            "A memorable final wide shot with balanced composition and an uplifting cinematic mood."
+        )
+        englishCaptions = listOf("A new beginning", "Every moment has a story", "Keep your courage", "Keep moving forward")
+    } else {
+        hindiVoice = listOf(
+            "क्या आप जानते हैं कि ${cleanPrompt} हमारे रोज़मर्रा के जीवन से कैसे जुड़ता है? आइए इसे आसान भाषा में समझते हैं।",
+            "इस विषय को समझने का पहला कदम है सही जानकारी और उसके पीछे का कारण जानना। अधूरी बातों पर भरोसा न करें।",
+            "एक उपयोगी कदम यह है कि जानकारी को अपनी परिस्थिति के अनुसार अपनाएँ और ज़रूरत पड़ने पर योग्य विशेषज्ञ से सलाह लें।",
+            "सही जानकारी बेहतर फैसले लेने में मदद करती है। इस वीडियो को उस व्यक्ति तक पहुँचाएँ जिसे इससे फायदा हो सकता है।"
+        )
+        hindiVisuals = listOf(
+            "विषय को तुरंत पहचानने योग्य रोज़मर्रा के दृश्य से शुरू करें। साफ़ फ्रेम और दर्शक का ध्यान खींचने वाला शुरुआती शॉट।",
+            "मुख्य विचार को सरल प्रतीकों या वास्तविक उदाहरण से समझाने वाला मिड शॉट।",
+            "दर्शक को दिखाएँ कि इस जानकारी को व्यवहार में कैसे अपनाया जा सकता है।",
+            "मुख्य संदेश को दोहराने वाला साफ़ और यादगार समापन दृश्य।"
+        )
+        hindiCaptions = listOf("जानिए क्यों", "सही जानकारी ज़रूरी", "काम की सलाह", "जानकारी साझा करें")
+        englishVoice = listOf(
+            "Do you know how ${cleanPrompt} connects with everyday life? Let's understand it in simple terms.",
+            "The first step is to understand the facts and the reasons behind them. Do not rely on incomplete information.",
+            "Apply what you learn to your own situation and consult a qualified professional when needed.",
+            "Good information helps us make better decisions. Share this video with someone who may benefit."
+        )
+        englishVisuals = listOf(
+            "Open with a relatable real-life scene that immediately communicates the topic, using a clear attention-grabbing shot.",
+            "Explain the central idea through a simple visual metaphor or realistic example in a medium shot.",
+            "Show how the viewer can apply the information in a practical everyday situation.",
+            "End with a clean, memorable visual that reinforces the key message."
+        )
+        englishCaptions = listOf("Why it matters", "Facts matter", "A useful takeaway", "Share what you learn")
+    }
+
+    val voices = if (isHindi) hindiVoice else englishVoice
+    val visuals = if (isHindi) hindiVisuals else englishVisuals
+    val captions = if (isHindi) hindiCaptions else englishCaptions
+    val labels = if (isHindi) listOf("हुक", "कहानी आगे बढ़े", "मुख्य संदेश", "समापन") else listOf("Hook", "Build the story", "Key message", "Closing")
     val sceneCount = if (duration <= 15) 3 else 4
     val boundaries = (0..sceneCount).map { duration * it / sceneCount }
-    val scenes = if (language == "Hindi") {
-        listOf(
-            "मज़बूत शुरुआत: एक सवाल, चौंकाने वाला तथ्य या रोज़मर्रा की समस्या से दर्शक का ध्यान खींचें।",
-            "मुख्य बात: विषय को आसान भाषा में समझाएँ और एक उपयोगी तथ्य या उदाहरण दें।",
-            "व्यावहारिक कदम: दर्शक आज से क्या कर सकता है, यह साफ़-साफ़ बताएँ।",
-            "समापन: मुख्य संदेश दोहराएँ और दर्शक से वीडियो साझा करने या आगे जानने को कहें।"
-        )
-    } else {
-        listOf(
-            "Strong hook: Open with a question, surprising fact or relatable problem.",
-            "Core explanation: Explain the topic in simple language with one useful fact or example.",
-            "Practical takeaway: Give viewers one clear action they can take today.",
-            "Closing: Reinforce the key message and invite viewers to share or learn more."
-        )
-    }
-    val labels = if (language == "Hindi") listOf("हुक", "समझाएँ", "काम की सलाह", "समापन") else listOf("Hook", "Explain", "Actionable tip", "Closing")
-    val voice = if (language == "Hindi") {
-        listOf(
-            "क्या आपने कभी इस बारे में सोचा है? आज हम बात करेंगे: $cleanTopic",
-            "$cleanTopic को समझने के लिए सबसे ज़रूरी बात यह है कि इसे सरल और सही जानकारी के साथ समझा जाए।",
-            "आपके लिए एक काम की सलाह: भरोसेमंद जानकारी अपनाएँ और ज़रूरत पड़ने पर विशेषज्ञ की सलाह लें।",
-            "इस जानकारी को याद रखें और जिसे इसकी ज़रूरत हो उसके साथ साझा करें।"
-        )
-    } else {
-        listOf(
-            "Have you ever thought about this? Today, we're looking at: $cleanTopic",
-            "The key is to understand $cleanTopic with clear, accurate and practical information.",
-            "One useful takeaway: use reliable information and seek expert guidance whenever needed.",
-            "Remember this message and share it with someone who may find it useful."
-        )
-    }
+
     return buildString {
         appendLine("NOVIQ AI STUDIO — SCRIPT & SCENE PLAN")
-        appendLine("Topic: $cleanTopic")
+        appendLine("Topic: $title")
         appendLine("Language: $language")
         appendLine("Target duration: $duration seconds")
+        appendLine("Input type: ${if (isVisualPrompt) "Visual / cinematic prompt" else "Informational topic"}")
         appendLine()
-        appendLine(if (language == "Hindi") "वॉइसओवर स्क्रिप्ट और दृश्य योजना" else "VOICEOVER SCRIPT & VISUAL PLAN")
+        appendLine(if (isHindi) "वॉइसओवर स्क्रिप्ट और दृश्य योजना" else "VOICEOVER SCRIPT & VISUAL PLAN")
         for (i in 0 until sceneCount) {
-            val index = if (sceneCount == 3 && i == 2) 3 else i
             appendLine()
-            appendLine("${labels[index]} | ${boundaries[i]}–${boundaries[i + 1]} sec")
-            appendLine("VOICEOVER: ${voice[index]}")
-            appendLine("VISUAL: ${scenes[index]}")
-            appendLine("ON-SCREEN TEXT: ${if (language == "Hindi") labels[index] else labels[index].uppercase()}")
+            appendLine("${labels[i]} | ${boundaries[i]}–${boundaries[i + 1]} sec")
+            appendLine("VOICEOVER: ${voices[i]}")
+            appendLine("VISUAL: ${visuals[i]}")
+            appendLine("ON-SCREEN TEXT: ${captions[i]}")
         }
         appendLine()
-        appendLine(if (language == "Hindi") "एडिटिंग नोट: वर्टिकल 9:16 वीडियो रखें, साफ़ आवाज़, पढ़ने योग्य कैप्शन और हर दृश्य के बीच सहज ट्रांज़िशन जोड़ें।" else "EDITING NOTE: Use a vertical 9:16 frame, clear audio, readable captions and smooth transitions.")
-        appendLine(if (language == "Hindi") "ध्यान दें: यह ऑफलाइन शुरुआती ड्राफ्ट है। प्रकाशित करने से पहले तथ्यों और भाषा की जाँच करें।" else "NOTE: This is an offline starter draft. Review facts and wording before publishing.")
+        appendLine(if (isHindi) "एडिटिंग नोट: 9:16 वर्टिकल फ्रेम रखें। हर दृश्य के लिए अलग इमेज चुनें, एक जैसी रंग-शैली बनाए रखें और कैप्शन को आवाज़ के साथ मिलाएँ।" else "EDITING NOTE: Use a 9:16 vertical frame. Choose a separate image for each scene, keep a consistent visual style and synchronize captions with narration.")
+        appendLine(if (isHindi) "ध्यान दें: यह ऑफलाइन स्क्रिप्ट ड्राफ्ट है। प्रकाशित करने से पहले भाषा और तथ्यों की जाँच करें।" else "NOTE: This is an offline script draft. Review wording and facts before publishing.")
     }
 }
 
