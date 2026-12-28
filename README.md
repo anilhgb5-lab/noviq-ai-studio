@@ -6,7 +6,7 @@
 A free-first, global, intelligent utility ecosystem designed to help people think, create, calculate, communicate, organize, learn, and get things done.
 
 ## Current status
-This branch establishes the product charter, architecture, Universal Capability Protocol (UCP), and an Android starter shell. It is a foundation—not a finished app. Core utilities and automated tests will be implemented incrementally.
+This branch now includes the Android home shell, intent routing, an offline arithmetic parser (operator precedence, parentheses, and division-by-zero handling), and a quick note saved locally with Android preferences. The calculator has unit tests authored; an Android/Gradle build has not yet been verified.
 
 ## Principles
 - Universal across languages, regions, professions, and everyday needs
